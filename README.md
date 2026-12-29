@@ -38,17 +38,39 @@ not stored. `/health/ready` checks database connectivity.
 
 ## Free-tier deployment target
 
-The proposed $0 setup is Railway Free for the API and PostgreSQL, plus Vercel
-Hobby for the UI. On Railway, connect this repository, add PostgreSQL, set
-`DPDP_DATABASE_URL` from the database service's `DATABASE_URL`, and configure
-the pre-deploy command `alembic upgrade head` with healthcheck `/health/ready`.
-On Vercel, use `web` as the root directory and set server-side
-`DPDP_API_URL` to the Railway API's HTTPS domain.
+The proposed ongoing $0 setup is Render Free for the API and UI, plus Neon Free
+for PostgreSQL. Railway showed a Limited Trial Plan (30 days or $5 credits), so
+it is not being used as the ongoing host. Render's free web services sleep
+after 15 minutes idle and can take about a minute to wake. The 750 monthly
+instance hours are shared across the workspace's free web services. The
+connected Render Hobby workspace has no card on file and shows 5 GB included
+bandwidth and 500 pipeline minutes. Do not add a payment method or enable
+spend limits; overages should suspend rather than bill.
 
-Railway's free resource allowance can run out; services sleep while idle and
-stop when the allowance is exhausted. No paid resources should be enabled for
-this deployment. Configure these settings in the Railway dashboard; the old
-Railway config-as-code file format is being retired.
+Use Neon Free rather than Render's Free Postgres, which expires after 30 days.
+Neon Free currently includes 100 CU-hours, 1 GB of database storage, and 5 GB
+of public network transfer per project each month. Its compute scales to zero
+after five minutes of inactivity. Monitor these limits; quota exhaustion can
+suspend compute or reject writes that increase storage.
+
+The API is deployed on Render Free at
+https://dpdp-shield-pyv4.onrender.com. Its health check is `/health/ready`;
+the endpoint returned HTTP 200 after deployment. The Render Docker Command
+runs migrations before Uvicorn:
+
+```sh
+/bin/sh -c alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+`DPDP_DATABASE_URL` is configured in Render from Neon's pooled connection URL;
+the credential is not stored in this repository. The Next.js UI is live at
+https://dpdp-shield-web.onrender.com with `web` as its root directory and
+server-side `DPDP_API_URL` set to the API's HTTPS domain. Render sets
+`HOSTNAME=0.0.0.0` so Next.js binds to the service interface. Both services
+share the workspace's free allowance. This is a hobby demo, not production
+hosting; use synthetic examples only and never submit real personal data. The
+API has a process-wide limit of 60 requests per minute. This low-traffic
+safeguard resets on restart and is not a production-grade DDoS defense.
 
 ## Test
 

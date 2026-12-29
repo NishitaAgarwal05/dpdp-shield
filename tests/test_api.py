@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.database import get_db
 from app.main import app
 from app.models import ShieldAudit
+from app.rate_limit import SlidingWindowRateLimiter
 
 def test_health_endpoints(client: TestClient):
     assert client.get("/health/live").status_code == 200
@@ -22,6 +23,24 @@ def test_redacts_pii(client: TestClient):
     assert body["safe_text"] == "mera PAN [REDACTED] hai"
     assert body["findings"][0]["entity"] == "pan"
     assert response.headers["x-request-id"] == body["request_id"]
+
+
+def test_shield_requests_are_rate_limited(client: TestClient, monkeypatch):
+    monkeypatch.setattr(
+        app.state,
+        "rate_limiter",
+        SlidingWindowRateLimiter(1, 60),
+    )
+
+    first = client.post("/api/v1/shield", json={"text": "first"})
+    second = client.post("/api/v1/shield", json={"text": "second"})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert 1 <= int(second.headers["retry-after"]) <= 60
+    assert second.headers["x-request-id"] == second.json()["request_id"]
+    assert second.json()["code"] == "rate_limit_exceeded"
+    assert client.get("/health/live").status_code == 200
 
 
 def test_persists_only_privacy_safe_audit_metadata(client: TestClient, db_session_factory):

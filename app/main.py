@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.detection import DETECTOR_VERSION, apply_redaction, find_matches
 from app.models import ShieldAudit
+from app.rate_limit import SlidingWindowRateLimiter
 from app.schemas import Finding, ShieldRequest, ShieldResponse
 
 
@@ -23,6 +24,7 @@ app = FastAPI(
     version="0.1.0",
     description="Detect and redact synthetic Aadhaar, PAN, UPI, and Indian phone identifiers.",
 )
+app.state.rate_limiter = SlidingWindowRateLimiter(limit=60, window_seconds=60)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,7 +39,23 @@ app.add_middleware(
 async def add_request_id(request: Request, call_next):
     request_id = str(uuid4())
     request.state.request_id = request_id
-    response = await call_next(request)
+    retry_after = (
+        app.state.rate_limiter.check_request()
+        if request.method == "POST" and request.url.path == "/api/v1/shield"
+        else None
+    )
+    if retry_after is not None:
+        response = JSONResponse(
+            status_code=429,
+            content={
+                "code": "rate_limit_exceeded",
+                "message": "Too many requests; try again shortly",
+                "request_id": request_id,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+    else:
+        response = await call_next(request)
     response.headers["x-request-id"] = request_id
     return response
 

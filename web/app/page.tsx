@@ -67,6 +67,9 @@ export default function Home() {
             Detect and redact Aadhaar-like, PAN, UPI, and Indian phone identifiers
             in synthetic Hinglish text.
           </p>
+          <p className="mt-2 max-w-2xl text-sm text-amber-300">
+            Demo only: use synthetic examples. Do not enter real personal data.
+          </p>
         </header>
 
         <section className="grid gap-6 md:grid-cols-2">
