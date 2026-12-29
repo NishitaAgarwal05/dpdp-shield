@@ -3,14 +3,14 @@ from sqlalchemy import engine_from_config, pool
 
 from app import models
 from app.config import get_settings
-from app.database import Base
+from app.database import Base, normalize_database_url
 
 
 config = context.config
 config.set_section_option(
     "alembic",
     "sqlalchemy.url",
-    get_settings().database_url.replace("%", "%%"),
+    normalize_database_url(get_settings().database_url).replace("%", "%%"),
 )
 target_metadata = Base.metadata
 

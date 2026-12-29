@@ -36,6 +36,20 @@ policy, decision, detector version, latency, timestamp, and entity counts.
 Raw input text, redacted output text, matched values, and character spans are
 not stored. `/health/ready` checks database connectivity.
 
+## Free-tier deployment target
+
+The proposed $0 setup is Railway Free for the API and PostgreSQL, plus Vercel
+Hobby for the UI. On Railway, connect this repository, add PostgreSQL, set
+`DPDP_DATABASE_URL` from the database service's `DATABASE_URL`, and configure
+the pre-deploy command `alembic upgrade head` with healthcheck `/health/ready`.
+On Vercel, use `web` as the root directory and set server-side
+`DPDP_API_URL` to the Railway API's HTTPS domain.
+
+Railway's free resource allowance can run out; services sleep while idle and
+stop when the allowance is exhausted. No paid resources should be enabled for
+this deployment. Configure these settings in the Railway dashboard; the old
+Railway config-as-code file format is being retired.
+
 ## Test
 
 ```bash
