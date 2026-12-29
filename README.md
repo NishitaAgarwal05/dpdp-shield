@@ -8,9 +8,11 @@ DPDP Shield is a privacy-guard API that detects and redacts Aadhaar-like numbers
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+Local runs use SQLite by default. Set `DPDP_DATABASE_URL` to switch databases.
 Open:
 
 - API docs: http://localhost:8000/docs
@@ -22,7 +24,17 @@ Open:
 docker compose up --build
 ```
 
+Compose starts PostgreSQL, runs Alembic migrations, then starts the API and UI.
 The API will run at http://localhost:8000 and the demo UI at http://localhost:3000.
+The Compose password default is for local development only; set
+`DPDP_DB_PASSWORD` to a local URL-safe password if overriding it.
+
+## Persistence and privacy
+
+Successful shield requests persist an audit record containing the request ID,
+policy, decision, detector version, latency, timestamp, and entity counts.
+Raw input text, redacted output text, matched values, and character spans are
+not stored. `/health/ready` checks database connectivity.
 
 ## Test
 

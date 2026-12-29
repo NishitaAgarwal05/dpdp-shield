@@ -1,10 +1,36 @@
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: dpdp_shield
+      POSTGRES_USER: dpdp
+      POSTGRES_PASSWORD: ${DPDP_DB_PASSWORD:-dpdp-local-dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dpdp -d dpdp_shield"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DPDP_ENVIRONMENT: development
+      DPDP_DATABASE_URL: postgresql+psycopg://dpdp:${DPDP_DB_PASSWORD:-dpdp-local-dev}@db:5432/dpdp_shield
+    depends_on:
+      db:
+        condition: service_healthy
   api:
     build: .
     ports:
       - "8000:8000"
     environment:
       DPDP_ENVIRONMENT: development
+      DPDP_DATABASE_URL: postgresql+psycopg://dpdp:${DPDP_DB_PASSWORD:-dpdp-local-dev}@db:5432/dpdp_shield
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   web:
     build:
       context: ./web
@@ -14,3 +40,6 @@ services:
       DPDP_API_URL: http://api:8000
     depends_on:
       - api
+
+volumes:
+  postgres_data:

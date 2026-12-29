@@ -1,12 +1,18 @@
+from collections import Counter
 from time import perf_counter
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.database import get_db
 from app.detection import DETECTOR_VERSION, apply_redaction, find_matches
+from app.models import ShieldAudit
 from app.schemas import Finding, ShieldRequest, ShieldResponse
 
 
@@ -29,7 +35,8 @@ app.add_middleware(
 
 @app.middleware("http")
 async def add_request_id(request: Request, call_next):
-    request_id = request.headers.get("x-request-id", str(uuid4()))
+    request_id = str(uuid4())
+    request.state.request_id = request_id
     response = await call_next(request)
     response.headers["x-request-id"] = request_id
     return response
@@ -42,7 +49,7 @@ async def internal_error_handler(request: Request, exc: Exception):
         content={
             "code": "internal_error",
             "message": "An unexpected error occurred",
-            "request_id": request.headers.get("x-request-id", str(uuid4())),
+            "request_id": getattr(request.state, "request_id", str(uuid4())),
         },
     )
 
@@ -53,14 +60,25 @@ def liveness():
 
 
 @app.get("/health/ready")
-def readiness():
+def readiness(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "database_unavailable"},
+        ) from exc
     return {"status": "ready"}
 
 
 @app.post("/api/v1/shield", response_model=ShieldResponse)
-def shield(request: ShieldRequest):
+def shield(
+    payload: ShieldRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     started = perf_counter()
-    matches = find_matches(request.text)
+    matches = find_matches(payload.text)
 
     qualified_matches = [
         match
@@ -68,9 +86,9 @@ def shield(request: ShieldRequest):
         if match.confidence >= settings.confidence_threshold
     ]
     safe_text, decision = apply_redaction(
-        request.text,
+        payload.text,
         qualified_matches,
-        request.policy.value,
+        payload.policy.value,
         settings.redact_with,
     )
 
@@ -82,9 +100,9 @@ def shield(request: ShieldRequest):
             confidence=match.confidence,
             action=(
                 "blocked"
-                if request.policy.value == "block"
+                if payload.policy.value == "block"
                 else "redacted"
-                if request.policy.value == "redact"
+                if payload.policy.value == "redact"
                 else "allowed"
             ),
             matched_text=None,
@@ -93,11 +111,30 @@ def shield(request: ShieldRequest):
     ]
 
     latency_ms = max(0, round((perf_counter() - started) * 1000))
-    return ShieldResponse(
-        request_id=str(uuid4()),
+    request_id = request.state.request_id
+    response = ShieldResponse(
+        request_id=request_id,
         decision=decision,
         findings=findings,
         safe_text=safe_text,
         detector_version=DETECTOR_VERSION,
         latency_ms=latency_ms,
     )
+    db.add(
+        ShieldAudit(
+            request_id=request_id,
+            policy=payload.policy.value,
+            decision=decision,
+            detector_version=DETECTOR_VERSION,
+            latency_ms=latency_ms,
+            finding_counts=dict(Counter(finding.entity for finding in findings)),
+        )
+    )
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "audit_persistence_unavailable"},
+        ) from exc
+    return response
