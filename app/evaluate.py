@@ -13,7 +13,10 @@ def _spans(items: list[dict[str, Any]]) -> set[tuple[str, int, int]]:
     return {(item["entity"], item["start"], item["end"]) for item in items}
 
 
-def evaluate(dataset_path: Path) -> dict[str, Any]:
+def evaluate(dataset_path: Path, split: str = "test") -> dict[str, Any]:
+    if split not in {"test", "calibration", "stress", "all"}:
+        raise ValueError(f"Unsupported dataset split: {split}")
+
     true_positives = 0
     false_positives = 0
     false_negatives = 0
@@ -36,6 +39,8 @@ def evaluate(dataset_path: Path) -> dict[str, Any]:
             if not line.strip():
                 continue
             sample = json.loads(line)
+            if split != "all" and sample.get("split") != split:
+                continue
             sample_count += 1
             expected = _spans(sample["entities"])
 
@@ -105,8 +110,9 @@ def evaluate(dataset_path: Path) -> dict[str, Any]:
     ordered_latencies = sorted(latencies_ms)
     p95_index = max(0, int(0.95 * len(ordered_latencies) + 0.999) - 1)
     return {
-        "dataset_version": "2.0.0",
+        "dataset_version": "3.0.0",
         "detector_version": DETECTOR_VERSION,
+        "split": split,
         "total_samples": sample_count,
         "entity_metrics": entity_counts,
         "overall_precision": precision,
@@ -134,12 +140,39 @@ def evaluate(dataset_path: Path) -> dict[str, Any]:
     }
 
 
+def check_thresholds(
+    report: dict[str, Any],
+    minimum_precision: float,
+    minimum_recall: float,
+    minimum_reviewed_f1: float | None,
+) -> list[str]:
+    failures = []
+    for metric, minimum in (
+        ("overall_precision", minimum_precision),
+        ("overall_recall", minimum_recall),
+    ):
+        if report[metric] < minimum:
+            failures.append(f"{metric} {report[metric]:.3f} is below {minimum:.3f}")
+
+    if minimum_reviewed_f1 is not None:
+        if report["reviewed_cases"]["samples"] == 0:
+            failures.append("reviewed F1 threshold requested but this split has no reviewed cases")
+        else:
+            reviewed_f1 = report["reviewed_cases"]["f1"]
+            if reviewed_f1 < minimum_reviewed_f1:
+                failures.append(
+                    f"reviewed F1 {reviewed_f1:.3f} is below {minimum_reviewed_f1:.3f}"
+                )
+    return failures
+
+
 def render_markdown(report: dict[str, Any]) -> str:
     lines = [
         "# DPDP Shield Benchmark",
         "",
         f"- Dataset version: `{report['dataset_version']}`",
         f"- Detector version: `{report['detector_version']}`",
+        f"- Split: `{report['split']}`",
         f"- Samples: {report['total_samples']}",
         f"- Overall precision: {report['overall_precision']:.3f}",
         f"- Overall recall: {report['overall_recall']:.3f}",

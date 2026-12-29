@@ -35,12 +35,17 @@ The current test suite contains API and detector tests.
 ## Synthetic benchmark
 
 Generate a deterministic dataset of synthetic Hinglish examples and run the
-exact-span benchmark:
+exact-span test benchmark:
 
 ```bash
 .venv/bin/python -m app.generate_dataset
 .venv/bin/python scripts/run_benchmark.py
 ```
+
+The dataset has deterministic `test`, `calibration`, and `stress` splits.
+Run a specific split with `--split calibration` or `--split stress`, or run all
+samples with `--split all`. The default test command enforces 0.98 minimum
+precision and recall; CI also enforces 0.98 F1 on manually curated cases.
 
 The runner writes `data/benchmarks/latest.json` and `data/benchmarks/latest.md`.
 No samples contain real identifiers. The benchmark includes generated cases

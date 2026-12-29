@@ -1,14 +1,15 @@
 # DPDP Shield Benchmark
 
-- Dataset version: `2.0.0`
+- Dataset version: `3.0.0`
 - Detector version: `1.1.0`
-- Samples: 1270
+- Split: `test`
+- Samples: 795
 - Overall precision: 1.000
 - Overall recall: 1.000
 - Overall F1: 1.000
 - False-positive rate on clean samples: 0.000
-- Latency p50: 0.008 ms
-- Latency p95: 0.014 ms
+- Latency p50: 0.009 ms
+- Latency p95: 0.017 ms
 
 ## Manually curated review cases
 
@@ -19,7 +20,7 @@
 
 | Entity | Precision | Recall | F1 | TP | FP | FN |
 |---|---:|---:|---:|---:|---:|---:|
-| aadhaar | 1.000 | 1.000 | 1.000 | 252 | 0 | 0 |
-| pan | 1.000 | 1.000 | 1.000 | 252 | 0 | 0 |
-| phone | 1.000 | 1.000 | 1.000 | 253 | 0 | 0 |
-| upi | 1.000 | 1.000 | 1.000 | 253 | 0 | 0 |
+| aadhaar | 1.000 | 1.000 | 1.000 | 151 | 0 | 0 |
+| pan | 1.000 | 1.000 | 1.000 | 171 | 0 | 0 |
+| phone | 1.000 | 1.000 | 1.000 | 162 | 0 | 0 |
+| upi | 1.000 | 1.000 | 1.000 | 150 | 0 | 0 |

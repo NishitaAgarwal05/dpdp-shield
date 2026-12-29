@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 from typing import Any
 
 from app.reviewed_cases import build_reviewed_cases
+
+
+def _split_for(sample_id: str) -> str:
+    bucket = hashlib.sha256(sample_id.encode()).digest()[0] % 10
+    if bucket < 6:
+        return "test"
+    if bucket < 8:
+        return "calibration"
+    return "stress"
+
 
 def build_dataset() -> list[dict[str, Any]]:
     samples: list[dict[str, Any]] = []
@@ -58,7 +69,7 @@ def build_dataset() -> list[dict[str, Any]]:
                     "text": text,
                     "entities": [{"entity": entity, "start": start, "end": start + len(token)}],
                     "tags": ["synthetic", "generated", "hinglish"],
-                    "split": "test",
+                    "split": _split_for(f"{entity}-{index:04d}"),
                     "corpus": "generated",
                 }
             )
@@ -81,7 +92,7 @@ def build_dataset() -> list[dict[str, Any]]:
                 "text": text,
                 "entities": [],
                 "tags": ["synthetic", "generated", "negative"],
-                "split": "test",
+                "split": _split_for(f"clean-{index:04d}"),
                 "corpus": "generated",
             }
         )
@@ -89,12 +100,13 @@ def build_dataset() -> list[dict[str, Any]]:
 
 
 def main() -> None:
-    output = Path("data/synthetic/v2.jsonl")
+    output = Path("data/synthetic/v3.jsonl")
     output.parent.mkdir(parents=True, exist_ok=True)
+    samples = build_dataset()
     with output.open("w", encoding="utf-8") as dataset_file:
-        for sample in build_dataset():
+        for sample in samples:
             dataset_file.write(json.dumps(sample, ensure_ascii=False) + "\n")
-    print(f"Wrote {len(build_dataset())} synthetic samples to {output}")
+    print(f"Wrote {len(samples)} synthetic samples to {output}")
 
 
 if __name__ == "__main__":
