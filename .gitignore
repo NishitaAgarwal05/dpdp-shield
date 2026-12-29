@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+*.py[cod]
+*.egg-info/
+.env
+.env.*
+!.env.example
+data/benchmarks/latest.json
+web/node_modules/
+web/.next/

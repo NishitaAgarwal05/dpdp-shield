@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DPDP_ENVIRONMENT: development
+  web:
+    build:
+      context: ./web
+    ports:
+      - "3000:3000"
+    environment:
+      DPDP_API_URL: http://api:8000
+    depends_on:
+      - api
