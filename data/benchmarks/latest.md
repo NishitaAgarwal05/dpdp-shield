@@ -8,8 +8,8 @@
 - Overall recall: 1.000
 - Overall F1: 1.000
 - False-positive rate on clean samples: 0.000
-- Latency p50: 0.009 ms
-- Latency p95: 0.017 ms
+- Latency p50: 0.008 ms
+- Latency p95: 0.013 ms
 
 ## Manually curated review cases
 
