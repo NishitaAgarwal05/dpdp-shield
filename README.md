@@ -38,7 +38,7 @@ not stored. `/health/ready` checks database connectivity.
 
 ## Free-tier deployment target
 
-The proposed ongoing $0 setup is Render Free for the API and UI, plus Neon Free
+The ongoing $0 deployment uses Render Free for the API and UI, plus Neon Free
 for PostgreSQL. Railway showed a Limited Trial Plan (30 days or $5 credits), so
 it is not being used as the ongoing host. Render's free web services sleep
 after 15 minutes idle and can take about a minute to wake. The 750 monthly
